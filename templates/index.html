@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cinema Curator</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&family=Playfair+Display:ital,wght@0,600;1,600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #121417;
+            --card-bg: #1c1f24;
+            --accent: #a8dadc; /* Muted Blue-Green */
+            --text-main: #e0e1dd;
+            --text-dim: #9ca3af;
+            --gold: #d4af37;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text-main);
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            padding: 40px 20px;
+        }
+
+        h1 {
+            font-family: 'Playfair Display', serif;
+            font-size: 3rem;
+            margin-bottom: 5px;
+            color: var(--text-main);
+            font-style: italic;
+        }
+
+        .subtitle {
+            color: var(--text-dim);
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            font-size: 0.8rem;
+            margin-bottom: 40px;
+        }
+
+        /* Stats & Progress */
+        .stats-box { margin-bottom: 50px; text-align: center; }
+        .progress-container {
+            width: 400px;
+            height: 6px;
+            background: #2d3139;
+            border-radius: 10px;
+            margin: 15px auto;
+            overflow: hidden;
+        }
+        .progress-fill {
+            height: 100%;
+            background: var(--accent);
+            width: 0%;
+            transition: width 1s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* Movie Grid */
+        .movie-grid {
+            display: flex;
+            gap: 25px;
+            justify-content: center;
+            flex-wrap: wrap;
+            perspective: 1000px;
+        }
+
+        .movie-card {
+            background: var(--card-bg);
+            width: 280px;
+            padding: 30px;
+            border-radius: 20px;
+            border: 1px solid #2d3139;
+            transition: all 0.4s ease;
+            position: relative;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+
+        .movie-card:hover {
+            transform: translateY(-10px);
+            border-color: var(--accent);
+            box-shadow: 0 15px 40px rgba(168, 218, 220, 0.1);
+        }
+
+        .rank-badge {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            font-size: 0.8rem;
+            color: var(--gold);
+            font-weight: 600;
+            border: 1px solid var(--gold);
+            padding: 2px 8px;
+            border-radius: 5px;
+        }
+
+        .movie-card h2 {
+            font-family: 'Playfair Display', serif;
+            font-size: 1.4rem;
+            margin: 20px 0 10px 0;
+            line-height: 1.2;
+        }
+
+        .details {
+            font-size: 0.9rem;
+            color: var(--text-dim);
+            line-height: 1.6;
+        }
+
+        .details b { color: var(--text-main); }
+
+        /* Buttons */
+        .controls { margin-top: 60px; display: flex; gap: 20px; }
+        
+        .btn {
+            padding: 14px 28px;
+            border-radius: 12px;
+            border: none;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.9rem;
+            transition: all 0.3s;
+        }
+
+        .btn-main { background: var(--accent); color: var(--bg); }
+        .btn-main:hover { opacity: 0.9; transform: scale(1.05); }
+
+        .btn-outline { 
+            background: transparent; 
+            color: var(--text-main); 
+            border: 1px solid #2d3139; 
+        }
+        .btn-outline:hover { background: #2d3139; }
+
+        .btn-watch {
+            width: 100%;
+            margin-top: 20px;
+            background: #2d3139;
+            color: var(--text-main);
+        }
+        .btn-watch:hover { background: var(--accent); color: var(--bg); }
+
+        /* Animations */
+        @keyframes shuffle {
+            0% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(0.95); opacity: 0.5; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .shuffling { animation: shuffle 0.3s infinite; }
+
+    </style>
+</head>
+<body>
+
+    <h1>Cinema Curator</h1>
+    <div class="subtitle">The Private Collection</div>
+
+    <div class="stats-box">
+        <span id="stats-text">Preparing your theater...</span>
+        <div class="progress-container">
+            <div id="progress-fill" class="progress-fill"></div>
+        </div>
+    </div>
+
+    <div class="movie-grid" id="movie-grid">
+        </div>
+
+    <div class="controls">
+        <button class="btn btn-outline" onclick="rollDice()">🔄 New Options</button>
+        <button class="btn btn-main" onclick="surpriseMe()">✨ Surprise Me</button>
+    </div>
+
+    <script>
+        async function fetchOptions() {
+            const res = await fetch('/get_options');
+            return await res.json();
+        }
+
+        async function rollDice() {
+            const grid = document.getElementById('movie-grid');
+            grid.classList.add('shuffling');
+            
+            const data = await fetchOptions();
+            
+            setTimeout(() => {
+                grid.classList.remove('shuffling');
+                renderMovies(data);
+            }, 600);
+        }
+
+        function renderMovies(data) {
+            const grid = document.getElementById('movie-grid');
+            if(data.status === 'finished') {
+                grid.innerHTML = "<h2>End of the Road. You've watched them all!</h2>";
+                return;
+            }
+
+            grid.innerHTML = '';
+            data.movies.forEach(movie => {
+                grid.innerHTML += `
+                    <div class="movie-card">
+                        <div class="rank-badge">RANK #${movie['Rank (Top 250)']}</div>
+                        <h2>${movie.Name}</h2>
+                        <div class="details">
+                            <p>Directed by <b>${movie.Director}</b></p>
+                            <p>Released in <b>${movie.Year}</b></p>
+                            <p>Runtime <b>${movie['Runtime (minutes)']} mins</b></p>
+                        </div>
+                        <button class="btn btn-watch" onclick="markWatched('${movie.Name}')">I watched this</button>
+                    </div>
+                `;
+            });
+
+            document.getElementById('stats-text').innerText = `${data.stats.watched} of ${data.stats.total} masterpieces archived`;
+            document.getElementById('progress-fill').style.width = data.stats.percent + '%';
+        }
+
+        async function surpriseMe() {
+            const grid = document.getElementById('movie-grid');
+            grid.classList.add('shuffling');
+            
+            const data = await fetchOptions();
+            
+            setTimeout(() => {
+                grid.classList.remove('shuffling');
+                // Pick just one from the options
+                const luckyOne = data.movies[Math.floor(Math.random() * data.movies.length)];
+                renderMovies({...data, movies: [luckyOne]});
+                document.querySelector('.subtitle').innerText = "The Universe has Spoken:";
+            }, 1000);
+        }
+
+        async function markWatched(name) {
+            await fetch('/watch', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({name: name})
+            });
+            document.querySelector('.subtitle').innerText = "The Private Collection";
+            rollDice();
+        }
+
+        // Initial Load
+        rollDice();
+    </script>
+</body>
+</html>
